@@ -567,31 +567,37 @@ def main(page: ft.Page):
     )
 
     page.add(splash_view)
+    page.update()
 
     def run_splash():
-        steps = [
-            (0.25, "25%", "Загрузка модулей VLESS / Trojan / SS...", 1.05),
-            (0.55, "55%", "Подключение облачных зеркал...", 0.95),
-            (0.85, "85%", "Запуск 16-поточного сканера пинга...", 1.04),
-            (1.00, "100%", "Система готова!", 1.0),
-        ]
-        for val, pct, msg, sc in steps:
-            time.sleep(0.35)
-            splash_bar.value = val
-            splash_pct.value = pct
-            splash_step.value = msg
-            splash_outer_ring.scale = ft.Scale(sc)
+        try:
+            steps = [
+                (0.25, "25%", "Загрузка модулей VLESS / Trojan / SS...", 1.05),
+                (0.55, "55%", "Подключение облачных зеркал...", 0.95),
+                (0.85, "85%", "Запуск 16-поточного сканера пинга...", 1.04),
+                (1.00, "100%", "Система готова!", 1.0),
+            ]
+            for val, pct, msg, sc in steps:
+                time.sleep(0.3)
+                splash_bar.value = val
+                splash_pct.value = pct
+                splash_step.value = msg
+                splash_outer_ring.scale = ft.Scale(sc)
+                page.update()
+
+            time.sleep(0.25)
+            splash_view.opacity = 0.0
+            page.update()
+            time.sleep(0.3)
+            page.clean()
+            page.add(main_view)
+            page.update()
+        except Exception as err:
+            page.clean()
+            page.add(ft.Text(f"Ошибка: {err}", color="#F87171", size=14))
             page.update()
 
-        time.sleep(0.3)
-        splash_view.opacity = 0.0
-        page.update()
-        time.sleep(0.35)
-        page.controls.clear()
-        page.add(main_view)
-        page.update()
-
-    threading.Thread(target=run_splash, daemon=True).start()
+    page.run_thread(run_splash)
 
 
 ft.app(target=main)
