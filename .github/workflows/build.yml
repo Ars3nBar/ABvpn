@@ -16,15 +16,15 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Install Linux build dependencies
+      - name: Install Linux dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libstdc++-12-dev libmpv-dev
-          pip install flet==0.28.3 flet-cli==0.28.3 requests
-      - name: Build Linux tar.gz
+          sudo apt-get install -y libgtk-3-dev libmpv-dev
+          pip install flet==0.28.3 pyinstaller pillow requests
+      - name: Build Linux binary
         run: |
-          flet build linux
-          tar -czvf ABvpn-v2.1-linux-x86_64.tar.gz -C build/linux .
+          flet pack main.py --name "ABvpn" --product-name "ABvpn 2.1"
+          tar -czvf ABvpn-v2.1-linux-x86_64.tar.gz -C dist .
       - uses: actions/upload-artifact@v4
         with:
           name: linux-tar-gz
@@ -40,13 +40,13 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Install dependencies
+      - name: Install Windows dependencies
         run: |
-          pip install flet==0.28.3 flet-cli==0.28.3 requests
-      - name: Build Windows zip
+          pip install flet==0.28.3 pyinstaller pillow requests
+      - name: Build Windows EXE
         run: |
-          flet build windows
-          Compress-Archive -Path build\windows\* -DestinationPath ABvpn-v2.1-windows-x64.zip
+          flet pack main.py --name "ABvpn" --product-name "ABvpn 2.1"
+          Compress-Archive -Path dist\* -DestinationPath ABvpn-v2.1-windows-x64.zip
       - uses: actions/upload-artifact@v4
         with:
           name: windows-zip
