@@ -2,17 +2,18 @@ import socket
 import threading
 import time
 import re
+from concurrent.futures import ThreadPoolExecutor, as_completed
 import flet as ft
 import requests
 
 SOURCES = [
-    "https://raw.githubusercontent.com/barry-far/V2ray-Config/main/Sub1.txt",
-    "https://raw.githubusercontent.com/Epodonios/v2ray-configs/main/All_Configs_Sub.txt",
-    "https://raw.githubusercontent.com/ebbiner/V2ray-configs/main/V2ray_configs.txt",
+    "https://githubusercontent.com",
+    "https://githubusercontent.com",
+    "https://githubusercontent.com",
 ]
 
-TG_URL = "https://t.me/Ars3nbar_osn"
-TT_URL = "https://www.tiktok.com/@ars3nbar"
+TG_URL = "https://t.me"
+TT_URL = "https://tiktok.com"
 
 THEMES = {
     "Cyber Blue": {"primary": "#38BDF8", "secondary": "#818CF8", "bg": "#060913", "card": "#0F172A"},
@@ -28,7 +29,7 @@ def parse_node(uri: str):
         remark = "Global Node"
         if "#" in uri:
             remark = requests.utils.unquote(uri.split("#", 1)[1]).strip()
-            remark = re.sub(r'[\x00-\x1f]', '', remark)[:26] or "Global Node"
+            remark = re.sub(r'[\x00-\x1f]', '', remark)[:24] or "Global Node"
         if "@" in uri:
             after_at = uri.split("@", 1)[1]
             host_port = after_at.split("?", 1)[0].split("#", 1)[0]
@@ -40,7 +41,7 @@ def parse_node(uri: str):
     return None, None, None, None
 
 
-def check_ping(host: str, port: int, timeout: float = 1.4):
+def check_ping(host: str, port: int, timeout: float = 1.2):
     start = time.time()
     try:
         with socket.create_connection((host, port), timeout=timeout):
@@ -59,61 +60,146 @@ def main(page: ft.Page):
     }
 
     th = THEMES[state["theme"]]
-    page.title = "ABvpn 2.0"
+    page.title = "ABvpn 2.1"
     page.theme_mode = ft.ThemeMode.DARK
     page.bgcolor = th["bg"]
     page.window.width = 440
-    page.window.height = 760
-    page.padding = 18
+    page.window.height = 800
+    page.padding = 0
 
-    core_icon = ft.Icon(ft.Icons.SHIELD_MOON_ROUNDED, color=th["primary"], size=46)
+    # --- КАСТОМНЫЙ ЭКРАН ЗАГРУЗКИ (SPLASH SCREEN) ---
+    splash_bar = ft.ProgressBar(width=240, height=6, border_radius=4, color=th["primary"], bgcolor="#1E293B", value=0.05)
+    splash_percent = ft.Text("5%", size=12, weight=ft.FontWeight.BOLD, color=th["primary"])
+    splash_step = ft.Text("Инициализация крипто-ядра ABvpn...", size=12, color="#94A3B8")
+
+    splash_inner = ft.Container(
+        content=ft.Icon(ft.Icons.SHIELD_MOON_ROUNDED, color=th["primary"], size=58),
+        width=112,
+        height=112,
+        border_radius=56,
+        bgcolor=th["card"],
+        border=ft.border.all(2.5, th["primary"]),
+        alignment=ft.alignment.center,
+        shadow=ft.BoxShadow(blur_radius=32, color=th["primary"] + "88"),
+    )
+
+    splash_outer = ft.Container(
+        content=splash_inner,
+        width=144,
+        height=144,
+        border_radius=72,
+        border=ft.border.all(1.5, th["secondary"] + "66"),
+        alignment=ft.alignment.center,
+        scale=ft.Scale(0.8),
+        animate_scale=ft.Animation(550, ft.AnimationCurve.EASE_OUT_BACK),
+    )
+
+    splash_badge = ft.Container(
+        content=ft.Text("ARS3NBAR EDITION • V2.1", size=10, weight=ft.FontWeight.BOLD, color=th["primary"]),
+        padding=ft.padding.symmetric(horizontal=12, vertical=5),
+        border_radius=20,
+        bgcolor=th["primary"] + "1A",
+        border=ft.border.all(1, th["primary"] + "55"),
+    )
+
+    splash_view = ft.Container(
+        content=ft.Column(
+            [
+                splash_badge,
+                ft.Container(height=18),
+                splash_outer,
+                ft.Container(height=18),
+                ft.Text("ABvpn 2.1", size=32, weight=ft.FontWeight.BOLD, color="#F8FAFC"),
+                ft.Text("SECURE NODE SCANNER & PROXY HUB", size=11, weight=ft.FontWeight.W600, color="#64748B"),
+                ft.Container(height=30),
+                splash_bar,
+                ft.Container(height=6),
+                splash_percent,
+                splash_step,
+            ],
+            alignment=ft.MainAxisAlignment.CENTER,
+            horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+        ),
+        expand=True,
+        gradient=ft.LinearGradient(
+            begin=ft.alignment.top_center,
+            end=ft.alignment.bottom_center,
+            colors=[th["card"], th["bg"]],
+        ),
+        alignment=ft.alignment.center,
+        opacity=1.0,
+        animate_opacity=ft.Animation(400),
+    )
+    # --- ГЛАВНЫЙ РЕАКТОР И ТЕЛЕМЕТРИЯ ---
+    core_icon = ft.Icon(ft.Icons.SHIELD_MOON_ROUNDED, color=th["primary"], size=42)
     core_label = ft.Text("SCAN", size=11, weight=ft.FontWeight.BOLD, color="#F8FAFC")
 
     inner_core = ft.Container(
         content=ft.Column(
             [core_icon, core_label],
-            alignment=ft.MainAxisAlignment.CENTER,,
+            alignment=ft.MainAxisAlignment.CENTER,
             horizontal_alignment=ft.CrossAxisAlignment.CENTER,
             spacing=2,
         ),
-        width=108,
-        height=108,
-        border_radius=54,
+        width=98,
+        height=98,
+        border_radius=49,
         bgcolor=th["card"],
         border=ft.border.all(2, th["primary"]),
         alignment=ft.alignment.center,
         scale=ft.Scale(1.0),
         animate_scale=ft.Animation(450, ft.AnimationCurve.EASE_IN_OUT),
-        animate=ft.Animation(450, ft.AnimationCurve.EASE_IN_OUT),
         shadow=ft.BoxShadow(blur_radius=28, color=th["primary"] + "55"),
     )
 
     outer_ring = ft.Container(
         content=inner_core,
-        width=134,
-        height=134,
-        border_radius=67,
+        width=124,
+        height=124,
+        border_radius=62,
         border=ft.border.all(1.5, th["secondary"] + "66"),
         alignment=ft.alignment.center,
         scale=ft.Scale(1.0),
         animate_scale=ft.Animation(600, ft.AnimationCurve.EASE_IN_OUT),
-        animate=ft.Animation(600, ft.AnimationCurve.EASE_IN_OUT),
     )
 
-    status_badge = ft.Text("Нажми на реактор для поиска услов", size=13, color="#94A3B8", text_align=ft.TextAlign.CENTER)
+    status_badge = ft.Text("Нажми на реактор для поиска узлов", size=12, color="#94A3B8", text_align=ft.TextAlign.CENTER)
+
+    stat_count = ft.Text("0", size=15, weight=ft.FontWeight.BOLD, color="#F8FAFC")
+    stat_best = ft.Text("—", size=15, weight=ft.FontWeight.BOLD, color="#34D399")
+    stat_proto = ft.Text("ALL", size=15, weight=ft.FontWeight.BOLD, color=th["primary"])
+
+    def make_stat_box(title: str, val_ctrl: ft.Text):
+        return ft.Container(
+            content=ft.Column(
+                [val_ctrl, ft.Text(title, size=10, color="#64748B")],
+                horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+                spacing=2,
+            ),
+            expand=True,
+            padding=ft.padding.symmetric(vertical=8),
+            border_radius=12,
+            bgcolor=th["card"],
+            border=ft.border.all(1, th["primary"] + "22"),
+        )
+
+    stat_box_1 = make_stat_box("УЗЛОВ", stat_count)
+    stat_box_2 = make_stat_box("ЛУЧШИЙ ПИНГ", stat_best)
+    stat_box_3 = make_stat_box("ФИЛЬТР", stat_proto)
+    stats_row = ft.Row([stat_box_1, stat_box_2, stat_box_3], spacing=8)
 
     active_title = ft.Text("Узел не выбран", size=13, weight=ft.FontWeight.W600, color="#F1F5F9")
-    active_sub = ft.Text("Выберите сервер из списка ниже", size=11, color="#64748B")
+    active_sub = ft.Text("Нажмите на любой сервер из списка ниже", size=11, color="#64748B")
 
     def copy_key(e):
         if state["selected_uri"]:
             page.set_clipboard(state["selected_uri"])
-            status_badge.value = "Протокол в буфере обмена!"
+            status_badge.value = "Ключ скопирован! Вставьте его в v2rayNG / Hiddify"
             status_badge.color = "#34D399"
             inner_core.scale = ft.Scale(1.15)
             outer_ring.scale = ft.Scale(1.08)
             page.update()
-            time.sleep(0.3)
+            time.sleep(0.25)
             inner_core.scale = ft.Scale(1.0)
             outer_ring.scale = ft.Scale(1.0)
             page.update()
@@ -124,7 +210,7 @@ def main(page: ft.Page):
             alignment=ft.MainAxisAlignment.CENTER,
             spacing=8,
         ),
-        height=44,
+        height=40,
         border_radius=12,
         gradient=ft.LinearGradient(colors=[th["primary"], th["secondary"]]),
         opacity=0.35,
@@ -134,12 +220,11 @@ def main(page: ft.Page):
     )
 
     active_card = ft.Container(
-        content=ft.Column([active_title, active_sub, copy_btn], spacing=8),
-        padding=14,
+        content=ft.Column([active_title, active_sub, copy_btn], spacing=6),
+        padding=12,
         border_radius=16,
         bgcolor=th["card"],
         border=ft.border.all(1, th["primary"] + "44"),
-        animate=ft.Animation(300),
     )
 
     servers_list = ft.ListView(expand=True, spacing=8)
@@ -160,7 +245,7 @@ def main(page: ft.Page):
             n for n in state["nodes"]
             if state["filter"] == "ALL" or n[1] == state["filter"]
         ]
-        for idx, n in enumerate(filtered):
+        for n in filtered:
             ping, proto, host, port, remark, uri = n
             p_color = "#34D399" if ping < 130 else ("#FBBF24" if ping < 260 else "#F87171")
             card = ft.Container(
@@ -184,11 +269,16 @@ def main(page: ft.Page):
                             ],
                             spacing=10,
                         ),
-                        ft.Text(f"{ping} ms", size=12, weight=ft.FontWeight.BOLD, color=p_color),
+                        ft.Container(
+                            content=ft.Text(f"{ping} ms", size=11, weight=ft.FontWeight.BOLD, color=p_color),
+                            padding=ft.padding.symmetric(horizontal=8, vertical=3),
+                            border_radius=8,
+                            bgcolor=p_color + "1A",
+                        ),
                     ],
                     alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
                 ),
-                padding=11,
+                padding=10,
                 border_radius=13,
                 bgcolor=cur_th["card"],
                 border=ft.border.all(1, cur_th["primary"] + "22"),
@@ -196,14 +286,13 @@ def main(page: ft.Page):
             )
             servers_list.controls.append(card)
         page.update()
-
     def start_scan(e):
         if state["scanning"]:
             return
         state["scanning"] = True
         core_label.value = "SCANNING"
         inner_core.scale = ft.Scale(1.12)
-        outer_ring.scale = ft.Scale(1.15)
+        outer_ring.scale = ft.Scale(1.16)
         status_badge.value = "Сканируем узлы и замеряем пинг..."
         status_badge.color = "#FBBF24"
         page.update()
@@ -212,7 +301,7 @@ def main(page: ft.Page):
             raw_list = []
             for url in SOURCES:
                 try:
-                    r = requests.get(url, timeout=7)
+                    r = requests.get(url, timeout=6)
                     if r.status_code == 200:
                         for l in r.text.splitlines():
                             l = l.strip()
@@ -221,15 +310,22 @@ def main(page: ft.Page):
                 except Exception:
                     continue
 
-            found = []
-            for uri in raw_list[:90]:
+            candidates = []
+            for uri in raw_list[:120]:
                 proto, host, port, remark = parse_node(uri)
                 if host and port:
-                    ping = check_ping(host, port)
+                    candidates.append((proto, host, port, remark, uri))
+
+            found = []
+            with ThreadPoolExecutor(max_workers=15) as pool:
+                future_map = {pool.submit(check_ping, c[1], c[2]): c for c in candidates}
+                for fut in as_completed(future_map):
+                    ping = fut.result()
                     if ping is not None:
+                        proto, host, port, remark, uri = future_map[fut]
                         found.append((ping, proto, host, port, remark, uri))
-                if len(found) >= 20:
-                    break
+                    if len(found) >= 25:
+                        break
 
             found.sort(key=lambda x: x[0])
             state["nodes"] = found
@@ -237,10 +333,14 @@ def main(page: ft.Page):
             core_label.value = "READY"
             inner_core.scale = ft.Scale(1.0)
             outer_ring.scale = ft.Scale(1.0)
+
+            stat_count.value = str(len(found))
             if found:
-                status_badge.value = f"Активных узлов: {len(found)}"
+                stat_best.value = f"{found[0][0]} ms"
+                status_badge.value = f"Активных узлов: {len(found)} • Готово к работе"
                 status_badge.color = "#34D399"
             else:
+                stat_best.value = "—"
                 status_badge.value = "Серверы не ответили. Повторите."
                 status_badge.color = "#F87171"
             render_nodes()
@@ -251,18 +351,150 @@ def main(page: ft.Page):
 
     def set_filter(f):
         state["filter"] = f
+        stat_proto.value = f
         for chip in filter_row.controls:
             chip.selected = (chip.label.value == f)
         render_nodes()
 
     filter_row = ft.Row(
         [
-            ft.Chip(label=ft.Text(f""), selected=(f == "ALL"), on_select=lambda _, v=f: set_filter(v))
+            ft.Chip(label=ft.Text(f), selected=(f == "ALL"), on_select=lambda _, v=f: set_filter(v))
             for f in ["ALL", "VLESS", "TROJAN", "SS"]
         ],
         alignment=ft.MainAxisAlignment.CENTER,
         spacing=6,
     )
 
-    ip_input = ft.TextField(label="IP-адрес или домен", hint_text="185.220.101.1", border_radius=12)
-    port_input = ft.TextField(label="П
+    ip_input = ft.TextField(label="IP или домен", hint_text="1.1.1.1", expand=True, height=42, text_size=12, border_radius=10)
+    port_input = ft.TextField(label="Порт", value="443", width=74, height=42, text_size=12, border_radius=10)
+    ping_res = ft.Text("", size=12, weight=ft.FontWeight.BOLD)
+
+    def manual_ping(e):
+        h = ip_input.value.strip()
+        try:
+            p = int(port_input.value.strip())
+        except Exception:
+            p = 443
+        if not h:
+            return
+        ping_res.value = "..."
+        ping_res.color = "#FBBF24"
+        page.update()
+
+        def run_p():
+            res = check_ping(h, p, timeout=2.0)
+            if res is not None:
+                ping_res.value = f"{res} ms"
+                ping_res.color = "#34D399"
+            else:
+                ping_res.value = "Таймаут"
+                ping_res.color = "#F87171"
+            page.update()
+
+        threading.Thread(target=run_p, daemon=True).start()
+
+    ping_tool = ft.Row(
+        [
+            ip_input,
+            port_input,
+            ft.IconButton(ft.Icons.SPEED_ROUNDED, icon_color=th["primary"], on_click=manual_ping),
+            ping_res,
+        ],
+        spacing=6,
+    )
+
+    def apply_theme(theme_name):
+        state["theme"] = theme_name
+        c = THEMES[theme_name]
+        page.bgcolor = c["bg"]
+        main_view.bgcolor = c["bg"]
+        core_icon.color = c["primary"]
+        stat_proto.color = c["primary"]
+        inner_core.bgcolor = c["card"]
+        inner_core.border = ft.border.all(2, c["primary"])
+        inner_core.shadow = ft.BoxShadow(blur_radius=28, color=c["primary"] + "55")
+        outer_ring.border = ft.border.all(1.5, c["secondary"] + "66")
+        copy_btn.gradient = ft.LinearGradient(colors=[c["primary"], c["secondary"]])
+        active_card.bgcolor = c["card"]
+        active_card.border = ft.border.all(1, c["primary"] + "44")
+        for box in (stat_box_1, stat_box_2, stat_box_3):
+            box.bgcolor = c["card"]
+            box.border = ft.border.all(1, c["primary"] + "22")
+        render_nodes()
+
+    theme_menu = ft.PopupMenuButton(
+        icon=ft.Icons.PALETTE_ROUNDED,
+        icon_color=th["primary"],
+        items=[ft.PopupMenuItem(text=name, on_click=lambda _, n=name: apply_theme(n)) for name in THEMES],
+    )
+
+    header = ft.Row(
+        [
+            ft.Row(
+                [
+                    ft.Icon(ft.Icons.BOLT_ROUNDED, color=th["primary"], size=24),
+                    ft.Text("ABvpn 2.1", size=19, weight=ft.FontWeight.BOLD, color="#F8FAFC"),
+                ],
+                spacing=6,
+            ),
+            ft.Row(
+                [
+                    ft.IconButton(ft.Icons.SEND_ROUNDED, icon_color="#38BDF8", icon_size=20, on_click=lambda _: page.launch_url(TG_URL)),
+                    ft.IconButton(ft.Icons.MUSIC_NOTE_ROUNDED, icon_color="#F472B6", icon_size=20, on_click=lambda _: page.launch_url(TT_URL)),
+                    theme_menu,
+                ],
+                spacing=0,
+            ),
+        ],
+        alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+    )
+
+    main_view = ft.Container(
+        content=ft.Column(
+            [
+                header,
+                ft.Container(content=outer_ring, alignment=ft.alignment.center, padding=ft.padding.symmetric(vertical=2)),
+                status_badge,
+                stats_row,
+                active_card,
+                filter_row,
+                servers_list,
+                ping_tool,
+            ],
+            spacing=8,
+            expand=True,
+        ),
+        padding=16,
+        bgcolor=th["bg"],
+        expand=True,
+    )
+
+    page.add(splash_view)
+
+    def run_splash():
+        steps = [
+            (0.25, "25%", "Загрузка модулей VLESS / Trojan / SS...", 1.05),
+            (0.55, "55%", "Подключение к облачным источникам...", 0.96),
+            (0.85, "85%", "Калибровка 15-поточного сканера...", 1.03),
+            (1.00, "100%", "ABvpn 2.1 готов к работе!", 1.0),
+        ]
+        for val, pct, msg, sc in steps:
+            time.sleep(0.35)
+            splash_bar.value = val
+            splash_percent.value = pct
+            splash_step.value = msg
+            splash_outer.scale = ft.Scale(sc)
+            page.update()
+
+        time.sleep(0.3)
+        splash_view.opacity = 0.0
+        page.update()
+        time.sleep(0.35)
+        page.controls.clear()
+        page.add(main_view)
+        page.update()
+
+    threading.Thread(target=run_splash, daemon=True).start()
+
+
+ft.app(target=main)
